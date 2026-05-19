@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure To-Do App</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #ECEEF1;
+            min-height: 100vh;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 32px 16px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 560px;
+        }
+
+        /* ── Header ── */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 20px;
+        }
+        .header h1 { font-size: 28px; color: #1a1a1a; font-weight: 800; }
+        .header .subtitle { font-size: 12px; color: #999; letter-spacing: 0.8px; margin-top: 3px; }
+        .notif-btn {
+            background: #fff;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 8px 14px;
+            font-size: 12px;
+            color: #555;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .notif-btn:hover { border-color: #1a1a1a; color: #1a1a1a; }
+        .notif-btn.enabled { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+        /* ── Stats Bar ── */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 14px;
+            text-align: center;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+        }
+        .stat-card .num { font-size: 22px; font-weight: 800; color: #1a1a1a; }
+        .stat-card .lbl { font-size: 10px; color: #aaa; margin-top: 2px; letter-spacing: 0.5px; }
+        .stat-card.high  .num { color: #e74c3c; }
+        .stat-card.med   .num { color: #f39c12; }
+        .stat-card.done  .num { color: #27ae60; }
+
+        /* ── Add Task Card ── */
+        .add-card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+        }
+        .add-card h3 { font-size: 13px; color: #888; font-weight: 600; margin-bottom: 12px; letter-spacing: 0.5px; }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .input-row input[type="text"] {
+            flex: 1;
+            padding: 11px 14px;
+            border: 1.5px solid #e8e8e8;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #1a1a1a;
+            outline: none;
+            transition: border 0.2s;
+            background: #fafafa;
+        }
+        .input-row input[type="text"]:focus { border-color: #1a1a1a; background: #fff; }
+
+        .meta-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .meta-row select,
+        .meta-row input[type="datetime-local"] {
+            padding: 9px 12px;
+            border: 1.5px solid #e8e8e8;
+            border-radius: 10px;
+            font-size: 12.5px;
+            color: #444;
+            outline: none;
+            background: #fafafa;
+            transition: border 0.2s;
+            width: 100%;
+        }
+        .meta-row select:focus,
+        .meta-row input[type="datetime-local"]:focus { border-color: #1a1a1a; background: #fff; }
+
+        .add-btn {
+            width: 100%;
+            padding: 12px;
+            background: #1a1a1a;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s;
+            letter-spacing: 0.3px;
+        }
+        .add-btn:hover { background: #333; }
+
+        /* ── Filters ── */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+        .filters { display: flex; gap: 6px; }
+        .filter-btn {
+            padding: 6px 14px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 20px;
+            background: transparent;
+            font-size: 12px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .filter-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+        .filter-btn:hover:not(.active) { border-color: #1a1a1a; color: #1a1a1a; }
+
+        .clear-btn {
+            background: none;
+            border: none;
+            font-size: 12px;
+            color: #bbb;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .clear-btn:hover { color: #e74c3c; }
+
+        /* ── Task Items ── */
+        .task-item {
+            background: #fff;
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+            animation: slideIn 0.2s ease;
+            border-left: 4px solid transparent;
+            transition: box-shadow 0.2s;
+        }
+        .task-item:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.09); }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .task-item.priority-high   { border-left-color: #e74c3c; }
+        .task-item.priority-medium { border-left-color: #f39c12; }
+        .task-item.priority-low    { border-left-color: #3498db; }
+        .task-item.completed       { opacity: 0.55; }
+        .task-item.overdue         { background: #fff8f8; }
+
+        .task-top {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .task-checkbox {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #1a1a1a;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+        .task-body { flex: 1; }
+        .task-text {
+            font-size: 14px;
+            color: #1a1a1a;
+            font-weight: 500;
+            line-height: 1.4;
+        }
+        .task-item.completed .task-text {
+            text-decoration: line-through;
+            color: #bbb;
+        }
+
+        .task-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 7px;
+            flex-wrap: wrap;
+        }
+        .priority-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 20px;
+            letter-spacing: 0.4px;
+        }
+        .badge-high   { background: #fdecea; color: #e74c3c; }
+        .badge-medium { background: #fef6e4; color: #f39c12; }
+        .badge-low    { background: #eaf4fd; color: #3498db; }
+
+        .due-label {
+            font-size: 11px;
+            color: #aaa;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+        .due-label.overdue { color: #e74c3c; font-weight: 600; }
+        .due-label.soon    { color: #f39c12; font-weight: 600; }
+
+        .countdown {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 20px;
+            background: #f0f0f0;
+            color: #555;
+        }
+        .countdown.urgent  { background: #fdecea; color: #e74c3c; }
+        .countdown.soon    { background: #fef6e4; color: #f39c12; }
+        .countdown.ok      { background: #eafaf1; color: #27ae60; }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #ddd;
+            font-size: 20px;
+            cursor: pointer;
+            line-height: 1;
+            padding: 0 2px;
+            transition: color 0.2s;
+            flex-shrink: 0;
+        }
+        .delete-btn:hover { color: #e74c3c; }
+
+        /* ── Empty state ── */
+        .empty-state {
+            text-align: center;
+            padding: 40px 0;
+            color: #ccc;
+            font-size: 13px;
+        }
+        .empty-state .icon { font-size: 36px; margin-bottom: 10px; }
+
+        /* ── Toast ── */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(60px);
+            background: #1a1a1a;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 500;
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 999;
+            white-space: nowrap;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- Header -->
+    <div class="header">
+        <div>
+            <h1>My Tasks</h1>
+            <div class="subtitle">SECURE · ORGANISED · ON TIME</div>
+        </div>
+        <button class="notif-btn" id="notifBtn">🔔 Enable Alerts</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+        <div class="stat-card">
+            <div class="num" id="statTotal">0</div>
+            <div class="lbl">TOTAL</div>
+        </div>
+        <div class="stat-card high">
+            <div class="num" id="statHigh">0</div>
+            <div class="lbl">HIGH</div>
+        </div>
+        <div class="stat-card med">
+            <div class="num" id="statMed">0</div>
+            <div class="lbl">MEDIUM</div>
+        </div>
+        <div class="stat-card done">
+            <div class="num" id="statDone">0</div>
+            <div class="lbl">DONE</div>
+        </div>
+    </div>
+
+    <!-- Add Task -->
+    <div class="add-card">
+        <h3>ADD NEW TASK</h3>
+        <div class="input-row">
+            <input type="text" id="taskInput" placeholder="What needs to be done?" maxlength="100" autocomplete="off">
+        </div>
+        <div class="meta-row">
+            <select id="prioritySelect">
+                <option value="low">🔵 Low Priority</option>
+                <option value="medium" selected>🟡 Medium Priority</option>
+                <option value="high">🔴 High Priority</option>
+            </select>
+            <input type="datetime-local" id="dueDateInput">
+            <button class="add-btn" id="addBtn">+ Add Task</button>
+        </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <div class="filters">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="active">Active</button>
+            <button class="filter-btn" data-filter="completed">Done</button>
+            <button class="filter-btn" data-filter="high">🔴 High</button>
+        </div>
+        <button class="clear-btn" id="clearBtn">Clear completed</button>
+    </div>
+
+    <!-- Task List -->
+    <ul id="taskList" style="list-style:none;"></ul>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Security: XSS sanitizer ──────────────────────────────────────────────────
+function sanitize(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let tasks = [];
+let currentFilter = 'all';
+let notificationsEnabled = false;
+let countdownInterval = null;
+
+// ── localStorage ──────────────────────────────────────────────────────────────
+function saveTasks() {
+    localStorage.setItem('secureTasks_v2', JSON.stringify(tasks));
+}
+function loadTasks() {
+    const saved = localStorage.getItem('secureTasks_v2');
+    tasks = saved ? JSON.parse(saved) : [];
+    renderTasks();
+    updateStats();
+}
+
+// ── Toast notification ────────────────────────────────────────────────────────
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── Browser notifications ─────────────────────────────────────────────────────
+function enableNotifications() {
+    if (!('Notification' in window)) {
+        showToast('Your browser does not support notifications');
+        return;
+    }
+    Notification.requestPermission().then(perm => {
+        if (perm === 'granted') {
+            notificationsEnabled = true;
+            document.getElementById('notifBtn').classList.add('enabled');
+            document.getElementById('notifBtn').textContent = '🔔 Alerts ON';
+            showToast('Browser alerts enabled!');
+            startNotificationChecker();
+        } else {
+            showToast('Permission denied — enable in browser settings');
+        }
+    });
+}
+
+function sendNotification(title, body) {
+    if (notificationsEnabled && Notification.permission === 'granted') {
+        new Notification(title, { body: body, icon: '' });
+    }
+}
+
+function startNotificationChecker() {
+    setInterval(() => {
+        const now = Date.now();
+        tasks.forEach(task => {
+            if (task.completed || !task.dueDate) return;
+            const due = new Date(task.dueDate).getTime();
+            const diff = due - now;
+            // Alert at 10 minutes before
+            if (diff > 0 && diff <= 10 * 60 * 1000 && !task.alerted10) {
+                sendNotification('⏰ Task Due Soon!', `"${task.text}" is due in less than 10 minutes`);
+                task.alerted10 = true;
+                saveTasks();
+            }
+            // Alert at 1 hour before
+            if (diff > 0 && diff <= 60 * 60 * 1000 && !task.alerted60) {
+                sendNotification('🔔 Task Reminder', `"${task.text}" is due in less than 1 hour`);
+                task.alerted60 = true;
+                saveTasks();
+            }
+            // Alert when overdue
+            if (diff < 0 && !task.alertedOverdue) {
+                sendNotification('🚨 Task Overdue!', `"${task.text}" is past its due time`);
+                task.alertedOverdue = true;
+                saveTasks();
+            }
+        });
+    }, 30000); // check every 30 seconds
+}
+
+// ── Countdown helper ──────────────────────────────────────────────────────────
+function getCountdown(dueDateStr) {
+    if (!dueDateStr) return null;
+    const diff = new Date(dueDateStr).getTime() - Date.now();
+    if (diff < 0) return { text: 'Overdue', cls: 'urgent' };
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    if (h === 0 && m <= 10) return { text: `${m}m left`, cls: 'urgent' };
+    if (h < 1)              return { text: `${m}m left`, cls: 'soon' };
+    if (h < 24)             return { text: `${h}h ${m}m left`, cls: 'soon' };
+    const d = Math.floor(h / 24);
+    return { text: `${d}d ${h % 24}h left`, cls: 'ok' };
+}
+
+function formatDue(dueDateStr) {
+    if (!dueDateStr) return '';
+    const d = new Date(dueDateStr);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+        + ' ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ── Add task ──────────────────────────────────────────────────────────────────
+function addTask() {
+    const input    = document.getElementById('taskInput');
+    const priority = document.getElementById('prioritySelect').value;
+    const dueDate  = document.getElementById('dueDateInput').value;
+    const raw      = input.value.trim();
+
+    if (raw === '') { showToast('Please enter a task!'); return; }
+
+    const task = {
+        id:            Date.now(),
+        text:          sanitize(raw),
+        completed:     false,
+        priority:      priority,
+        dueDate:       dueDate || null,
+        createdAt:     new Date().toISOString(),
+        alerted10:     false,
+        alerted60:     false,
+        alertedOverdue:false,
+    };
+
+    tasks.unshift(task);
+    saveTasks();
+    renderTasks();
+    updateStats();
+
+    input.value = '';
+    document.getElementById('dueDateInput').value = '';
+    document.getElementById('prioritySelect').value = 'medium';
+    input.focus();
+    showToast('Task added!');
+}
+
+// ── Delete task ───────────────────────────────────────────────────────────────
+function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    saveTasks();
+    renderTasks();
+    updateStats();
+    showToast('Task deleted');
+}
+
+// ── Toggle complete ───────────────────────────────────────────────────────────
+function toggleTask(id) {
+    tasks = tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+    saveTasks();
+    renderTasks();
+    updateStats();
+}
+
+// ── Clear completed ───────────────────────────────────────────────────────────
+function clearCompleted() {
+    const count = tasks.filter(t => t.completed).length;
+    if (count === 0) { showToast('No completed tasks to clear'); return; }
+    tasks = tasks.filter(t => !t.completed);
+    saveTasks();
+    renderTasks();
+    updateStats();
+    showToast(`Cleared ${count} completed task${count > 1 ? 's' : ''}`);
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+function updateStats() {
+    document.getElementById('statTotal').textContent = tasks.length;
+    document.getElementById('statHigh').textContent  = tasks.filter(t => t.priority === 'high' && !t.completed).length;
+    document.getElementById('statMed').textContent   = tasks.filter(t => t.priority === 'medium' && !t.completed).length;
+    document.getElementById('statDone').textContent  = tasks.filter(t => t.completed).length;
+}
+
+// ── Filter ────────────────────────────────────────────────────────────────────
+function getFiltered() {
+    if (currentFilter === 'active')    return tasks.filter(t => !t.completed);
+    if (currentFilter === 'completed') return tasks.filter(t => t.completed);
+    if (currentFilter === 'high')      return tasks.filter(t => t.priority === 'high');
+    return tasks;
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderTasks() {
+    const list     = document.getElementById('taskList');
+    const filtered = getFiltered();
+
+    if (filtered.length === 0) {
+        list.innerHTML = `
+            <div class="empty-state">
+                <div class="icon">✅</div>
+                No tasks here — you're all clear!
+            </div>`;
+        return;
+    }
+
+    list.innerHTML = filtered.map(task => {
+        const cd       = getCountdown(task.dueDate);
+        const isOverdue = cd && cd.cls === 'urgent' && cd.text === 'Overdue';
+        const badgeCls = `badge-${task.priority}`;
+        const priorityLabel = task.priority.charAt(0).toUpperCase() + task.priority.slice(1);
+
+        return `
+        <li class="task-item priority-${task.priority} ${task.completed ? 'completed' : ''} ${isOverdue && !task.completed ? 'overdue' : ''}">
+            <div class="task-top">
+                <input type="checkbox" class="task-checkbox"
+                    ${task.completed ? 'checked' : ''}
+                    onclick="toggleTask(${task.id})">
+                <div class="task-body">
+                    <div class="task-text">${task.text}</div>
+                    <div class="task-meta">
+                        <span class="priority-badge ${badgeCls}">${priorityLabel}</span>
+                        ${task.dueDate ? `<span class="due-label ${isOverdue ? 'overdue' : ''}">📅 ${formatDue(task.dueDate)}</span>` : ''}
+                        ${cd && !task.completed ? `<span class="countdown ${cd.cls}" id="cd-${task.id}">${cd.text}</span>` : ''}
+                    </div>
+                </div>
+                <button class="delete-btn" onclick="deleteTask(${task.id})">×</button>
+            </div>
+        </li>`;
+    }).join('');
+}
+
+// ── Live countdown ticker ─────────────────────────────────────────────────────
+function tickCountdowns() {
+    tasks.forEach(task => {
+        if (task.completed || !task.dueDate) return;
+        const el = document.getElementById(`cd-${task.id}`);
+        if (!el) return;
+        const cd = getCountdown(task.dueDate);
+        if (cd) { el.textContent = cd.text; el.className = `countdown ${cd.cls}`; }
+    });
+}
+setInterval(tickCountdowns, 30000);
+
+// ── Event listeners ───────────────────────────────────────────────────────────
+document.getElementById('addBtn').addEventListener('click', addTask);
+document.getElementById('taskInput').addEventListener('keypress', e => {
+    if (e.key === 'Enter') addTask();
+});
+document.getElementById('clearBtn').addEventListener('click', clearCompleted);
+document.getElementById('notifBtn').addEventListener('click', enableNotifications);
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        currentFilter = this.dataset.filter;
+        renderTasks();
+    });
+});
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+loadTasks();
+</script>
+</body>
+</html>

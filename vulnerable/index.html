@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do App — VULNERABLE (Stored XSS Demo)</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #fff5f5;
+            min-height: 100vh;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 32px 16px;
+        }
+        .warning-banner {
+            background: #e74c3c;
+            color: white;
+            text-align: center;
+            padding: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 999;
+        }
+        .container {
+            width: 100%;
+            max-width: 560px;
+            margin-top: 44px;
+        }
+        h1 { font-size: 26px; color: #1a1a1a; margin-bottom: 4px; }
+        .subtitle { font-size: 12px; color: #e74c3c; margin-bottom: 24px; font-weight: 600; }
+
+        .attack-box {
+            background: #fff0f0;
+            border: 1.5px dashed #e74c3c;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        .attack-box h3 { font-size: 12px; color: #e74c3c; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.8px; }
+        .attack-payloads { display: flex; flex-direction: column; gap: 6px; }
+        .payload-btn {
+            background: #fff;
+            border: 1px solid #e74c3c;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 12px;
+            color: #e74c3c;
+            cursor: pointer;
+            text-align: left;
+            font-family: 'Courier New', monospace;
+            transition: background 0.2s;
+        }
+        .payload-btn:hover { background: #fdecea; }
+
+        .input-row { display: flex; gap: 10px; margin-bottom: 16px; }
+        .input-row input {
+            flex: 1;
+            padding: 11px 14px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 14px;
+            outline: none;
+        }
+        .input-row input:focus { border-color: #e74c3c; }
+        .add-btn {
+            padding: 11px 20px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .reflected-box {
+            background: #fff0f0;
+            border: 1.5px dashed #e74c3c;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        .reflected-box h3 { font-size: 12px; color: #e74c3c; font-weight: 700; margin-bottom: 8px; letter-spacing: 0.8px; }
+        .reflected-box p { font-size: 12px; color: #666; margin-bottom: 10px; line-height: 1.5; }
+        .url-box {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 11px;
+            font-family: 'Courier New', monospace;
+            color: #333;
+            word-break: break-all;
+            margin-bottom: 8px;
+        }
+        .reflected-result {
+            background: #fff;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 13px;
+            color: #555;
+            min-height: 36px;
+            border: 1px solid #e0e0e0;
+        }
+        .test-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        ul { list-style: none; }
+        .task-item {
+            background: white;
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 8px;
+            border-left: 4px solid #e74c3c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        .task-text { font-size: 14px; color: #1a1a1a; }
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #ccc;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .delete-btn:hover { color: #e74c3c; }
+
+        .explanation {
+            background: #1a1a1a;
+            color: #f8f8f2;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 24px;
+            font-size: 12.5px;
+            line-height: 1.7;
+        }
+        .explanation h3 { color: #ff6b6b; margin-bottom: 10px; font-size: 13px; letter-spacing: 0.5px; }
+        .explanation code {
+            background: #2d2d2d;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #50fa7b;
+            font-family: 'Courier New', monospace;
+        }
+        .explanation .vuln-line {
+            background: #2d2d2d;
+            border-left: 3px solid #ff6b6b;
+            padding: 10px 14px;
+            border-radius: 0 8px 8px 0;
+            margin: 10px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #ff6b6b;
+        }
+        .explanation .safe-line {
+            background: #2d2d2d;
+            border-left: 3px solid #50fa7b;
+            padding: 10px 14px;
+            border-radius: 0 8px 8px 0;
+            margin: 10px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #50fa7b;
+        }
+    </style>
+</head>
+<body>
+
+<div class="warning-banner">
+    ⚠️ VULNERABLE VERSION — FOR EDUCATIONAL DEMONSTRATION ONLY ⚠️
+</div>
+
+<div class="container">
+    <h1>To-Do App</h1>
+    <div class="subtitle">⚠️ VULNERABLE — NO INPUT SANITIZATION</div>
+
+    <!-- STORED XSS DEMO -->
+    <div class="attack-box">
+        <h3>🔴 STORED XSS — CLICK A PAYLOAD TO INJECT IT</h3>
+        <div class="attack-payloads">
+            <button class="payload-btn" onclick="injectPayload(this.textContent)">
+                &lt;script&gt;alert('XSS Attack! Stored in localStorage')&lt;/script&gt;
+            </button>
+            <button class="payload-btn" onclick="injectPayload(this.textContent)">
+                &lt;img src=x onerror="alert('Image tag XSS!')"&gt;
+            </button>
+            <button class="payload-btn" onclick="injectPayload(this.textContent)">
+                &lt;svg onload="alert('SVG XSS — no script tag needed!')"&gt;
+            </button>
+        </div>
+    </div>
+
+    <!-- Task Input -->
+    <div class="input-row">
+        <input type="text" id="taskInput" placeholder="Type a task or paste an XSS payload...">
+        <button class="add-btn" id="addBtn">Add Task</button>
+    </div>
+    <ul id="taskList"></ul>
+
+    <!-- REFLECTED XSS DEMO -->
+    <div class="reflected-box" style="margin-top:20px;">
+        <h3>🟡 REFLECTED XSS — URL PARAMETER ATTACK</h3>
+        <p>
+            In reflected XSS, the attack comes from a crafted URL. The server (or in this case the page)
+            takes a URL parameter and reflects it back to the user without sanitization.
+            Attackers send victims a link like this:
+        </p>
+        <div class="url-box">
+            yoursite.com/search?q=&lt;script&gt;alert('Your session cookie: '+document.cookie)&lt;/script&gt;
+        </div>
+        <p>The page then displays: <strong>"Search results for: [payload executes here]"</strong></p>
+        <button class="test-btn" onclick="simulateReflected()">▶ Simulate Reflected XSS</button>
+        <div class="reflected-result" id="reflectedResult">
+            Click the button above to simulate a reflected XSS attack...
+        </div>
+    </div>
+
+    <!-- Code Explanation -->
+    <div class="explanation">
+        <h3>WHY THIS IS VULNERABLE — THE EXACT LINE</h3>
+        <p>This vulnerable version uses <code>innerHTML</code> to render task text:</p>
+        <div class="vuln-line">
+            // ❌ VULNERABLE — executes any HTML/JS inside the string<br>
+            taskElement.innerHTML = userInput;
+        </div>
+        <p>The secure version uses <code>textContent</code> first, which escapes everything:</p>
+        <div class="safe-line">
+            // ✅ SECURE — treats input as plain text, never executes it<br>
+            const div = document.createElement('div');<br>
+            div.textContent = userInput; &nbsp;// escapes &lt; &gt; " ' &amp;<br>
+            taskElement.innerHTML = div.innerHTML;
+        </div>
+        <p style="margin-top:10px;">
+            This is <strong>OWASP Top 10 — A03: Injection</strong>.
+            Any application that takes user input and renders it without sanitization is vulnerable.
+            Real-world XSS attacks steal session cookies, redirect users to phishing pages,
+            or silently log keystrokes.
+        </p>
+    </div>
+</div>
+
+<script>
+    // ── VULNERABLE — intentionally uses innerHTML directly ──
+    let tasks = [];
+
+    function loadTasks() {
+        const saved = localStorage.getItem('vulnerableTasks');
+        tasks = saved ? JSON.parse(saved) : [];
+        renderVulnerable();
+    }
+
+    function saveTasks() {
+        localStorage.setItem('vulnerableTasks', JSON.stringify(tasks));
+    }
+
+    function addTask() {
+        const input = document.getElementById('taskInput');
+        const text = input.value.trim();
+        if (text === '') return;
+        tasks.unshift({ id: Date.now(), text: text }); // NO sanitization!
+        saveTasks();
+        renderVulnerable();
+        input.value = '';
+    }
+
+    function deleteTask(id) {
+        tasks = tasks.filter(t => t.id !== id);
+        saveTasks();
+        renderVulnerable();
+    }
+
+    function renderVulnerable() {
+        const list = document.getElementById('taskList');
+        if (tasks.length === 0) {
+            list.innerHTML = '<p style="color:#ccc;text-align:center;padding:20px;font-size:13px;">No tasks yet — try injecting a payload above!</p>';
+            return;
+        }
+        list.innerHTML = tasks.map(task => `
+            <li class="task-item">
+                <span class="task-text">${task.text}</span>
+                <button class="delete-btn" onclick="deleteTask(${task.id})">×</button>
+            </li>
+        `).join('');
+        // ❌ VULNERABLE: task.text is rendered directly into innerHTML
+        // If task.text contains <script> or <img onerror=...> it EXECUTES
+    }
+
+    function injectPayload(payload) {
+        document.getElementById('taskInput').value = payload.trim();
+    }
+
+    function simulateReflected() {
+        // Simulate taking a URL parameter unsafely
+        const maliciousParam = "<script>alert('Reflected XSS!\\nAttacker can steal: ' + document.cookie)<\/script>";
+        const result = document.getElementById('reflectedResult');
+        // ❌ VULNERABLE — directly setting innerHTML from "URL parameter"
+        result.innerHTML = "Search results for: " + maliciousParam;
+    }
+
+    document.getElementById('addBtn').addEventListener('click', addTask);
+    document.getElementById('taskInput').addEventListener('keypress', e => {
+        if (e.key === 'Enter') addTask();
+    });
+
+    loadTasks();
+</script>
+</body>
+</html>
