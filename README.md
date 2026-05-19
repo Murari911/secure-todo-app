@@ -3,7 +3,7 @@
 A full-stack web application built to demonstrate **Cross-Site Scripting (XSS)** attacks and their prevention. This project contains two versions of the same app — one deliberately vulnerable and one fully secured — to show exactly how XSS works and how to stop it.
 
 > Built by **Murari Amara** — B.Tech Cyber Security, VIT-AP  
-> Internship: Unlox Academy (Cybersecurity)
+
 
 ---
 
